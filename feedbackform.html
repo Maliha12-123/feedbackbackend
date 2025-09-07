@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Customer Feedback</title>
+    <style>
+    * { box-sizing: border-box; }
+
+    body {
+      background: #121212;
+      color: #eee;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    form {
+      background: #1e1e1e;
+      padding: 24px 36px;
+      border-radius: 12px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.6);
+      max-width: 700px;
+      width: 100%;
+      margin-bottom: 40px;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 20px;
+      font-weight: 700;
+      font-size: 2rem;
+      color: #f0a500;
+    }
+
+    label {
+      display: block;
+      margin-top: 14px;
+      font-weight: 600;
+    }
+
+    input[type="text"], textarea {
+      margin-top: 8px;
+      width: 100%;
+      padding: 10px;
+      font-size: 1rem;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #2c2c2c;
+      color: #eee;
+    }
+
+    /* ✅ Make staff name visually uppercase */
+    #staffName {
+      text-transform: uppercase;
+    }
+
+    input:focus, textarea:focus {
+      border-color: #f0a500;
+      box-shadow: 0 0 6px #f0a50066;
+    }
+
+    .stars { display: flex; gap: 6px; margin-top: 8px; }
+    .stars span { font-size: 24px; color: #ffa500dd; cursor: pointer; }
+
+    button[type="submit"] {
+      margin-top: 20px;
+      background: #f0a500;
+      border: none;
+      color: #121212;
+      font-weight: 700;
+      padding: 12px;
+      width: 100%;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    #response {
+      margin-top: 12px;
+      text-align: center;
+      font-weight: 600;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 95%;
+      max-width: 1000px;
+      background: #1e1e1e;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.6);
+    }
+
+    table th, table td {
+      border: 1px solid #333;
+      padding: 10px;
+      text-align: left;
+      font-size: 0.95rem;
+    }
+
+    table th {
+      background: #f0a500;
+      color: #121212;
+    }
+
+    table td {
+      color: #ddd;
+    }
+  </style>
+</head>
+<body>
+<form id="feedbackForm" novalidate>
+    <h1>Customer Feedback</h1>
+
+    <label for="staffName">Staff Name:
+        <input type="text" id="staffName" name="staffName" required />
+    </label>
+
+    <div id="ratings"></div>
+
+    <label for="comments">Extra Comments:
+        <textarea id="comments" name="comments" rows="4"></textarea>
+    </label>
+
+    <button type="submit" id="submitBtn">Submit</button>
+    <div id="response"></div>
+</form>
+
+<script>
+    // ✅ Correct backend API URLs pointing to Railway
+    const POST_URL = "https://trolley.proxy.rlwy.net:55084/railway";
+const GET_URL  = "https://trolley.proxy.rlwy.net:55084/railway";
+
+    const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbx_9GfuNdL-aG9VKb8d2XgVaIViAQq22cUujlkOStYwOXri5WXLiU8XvaLKUJZ37Ga9/exec";
+
+    const categories = ["Hygiene", "Expertise", "Ambiance", "Professionalism", "Service", "Behavior", "Communication"];
+    const ratings = {};
+    const ratingsDiv = document.getElementById("ratings");
+    const form = document.getElementById("feedbackForm");
+    const responseEl = document.getElementById("response");
+    const submitBtn = document.getElementById("submitBtn");
+    const feedbackTableBody = document.querySelector("#feedbackTable tbody");
+
+    // Build star rows
+    categories.forEach(cat => {
+      const row = document.createElement("div");
+      row.className = "category-row";
+
+      const lbl = document.createElement("label");
+      lbl.textContent = cat + ":";
+
+      const starContainer = document.createElement("div");
+      starContainer.className = "stars";
+
+      for (let i = 1; i <= 5; i++) {
+        const star = document.createElement("span");
+        star.textContent = "☆";
+        star.dataset.value = i;
+        star.addEventListener("click", () => {
+          ratings[cat.toLowerCase()] = i;
+          [...starContainer.children].forEach((s, idx) => {
+            s.textContent = (idx + 1) <= i ? "★" : "☆";
+          });
+        });
+        starContainer.appendChild(star);
+      }
+
+      row.appendChild(lbl);
+      row.appendChild(starContainer);
+      ratingsDiv.appendChild(row);
+    });
+
+    function clearRatings() {
+      categories.forEach(cat => delete ratings[cat.toLowerCase()]);
+      document.querySelectorAll('.stars span').forEach(s => s.textContent = "☆");
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      responseEl.textContent = "";
+
+      const staffName = document.getElementById("staffName").value.trim().toUpperCase();
+      const comments = document.getElementById("comments").value.trim();
+
+      if (!staffName) {
+        alert("Staff Name is required!");
+        return;
+      }
+
+      const missing = categories.filter(cat => !ratings[cat.toLowerCase()]);
+      if (missing.length) {
+        alert("Please rate all categories: " + missing.join(", "));
+        return;
+      }
+
+      const feedbackData = {
+        staffName,
+        comments,
+        hygiene: ratings["hygiene"],
+        expertise: ratings["expertise"],
+        ambiance: ratings["ambiance"],
+        professionalism: ratings["professionalism"],
+        service: ratings["service"],
+        behavior: ratings["behavior"],
+        communication: ratings["communication"]
+      };
+
+      try {
+        submitBtn.disabled = true;
+        responseEl.style.color = "#ddd";
+        responseEl.textContent = "Submitting...";
+
+        // ✅ Send to Railway backend
+        const res = await fetch(POST_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(feedbackData)
+        });
+
+        if (!res.ok) throw new Error("Server error " + res.status);
+
+        // ✅ Send to Google Sheet in background (optional)
+        fetch(GOOGLE_SHEET_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(feedbackData)
+        }).catch(err => console.warn("Google Sheets error:", err));
+
+        responseEl.style.color = "#4caf50";
+        responseEl.textContent = "✅ Feedback submitted!";
+        form.reset();
+        clearRatings();
+        loadFeedback(); // reload table
+      } catch (err) {
+        console.error(err);
+        responseEl.style.color = "#f44336";
+        responseEl.textContent = "❌ Error: " + err.message;
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    async function loadFeedback() {
+      try {
+        const res = await fetch(GET_URL);
+        if (!res.ok) throw new Error("Failed to load feedback");
+        const data = await res.json();
+
+        feedbackTableBody.innerHTML = "";
+        data.forEach(row => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${row.id}</td>
+            <td>${row.staffName}</td>
+            <td>${row.hygiene}</td>
+            <td>${row.expertise}</td>
+            <td>${row.ambiance}</td>
+            <td>${row.professionalism}</td>
+            <td>${row.service}</td>
+            <td>${row.behavior}</td>
+            <td>${row.communication}</td>
+            <td>${row.comments}</td>
+          `;
+          feedbackTableBody.appendChild(tr);
+        });
+      } catch (err) {
+        console.error("Error loading feedback:", err);
+      }
+    }
+
+    loadFeedback();
+</script>
+
+</body>
+</html>
